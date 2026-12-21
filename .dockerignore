@@ -1,0 +1,7 @@
+.git
+data/
+models/*.pkl
+mlartifacts/
+mlflow_db/
+notebooks/
+**/__pycache__
