@@ -44,11 +44,14 @@ services:
     environment:
       - MODEL_PATH=/app/models/churn_model.pkl
       - MLFLOW_TRACKING_URI=http://mlflow:5000
+    restart: unless-stopped
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
-      interval: 10s
+      # curl у python:3.11-slim відсутній, тому перевіряємо засобами самого Python
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 30s
       timeout: 5s
       retries: 3
+      start_period: 20s
 
   mlflow:
     image: python:3.11-slim
@@ -60,12 +63,14 @@ services:
       - ./mlflow_db:/mlflow_db
     command: >
       sh -c "apt-get update && apt-get install -y curl &&
-      pip install --no-cache-dir 'mlflow>=2.12.0,<3.0.0' 'starlette>=0.37.2,<0.38.0' 'anyio>=4.0.0,<5.0.0' &&
-      mlflow server --backend-store-uri sqlite:///mlflow_db/mlflow.db --default-artifact-root /mlartifacts --host 0.0.0.0 --port 5000 --timeout 120"
+      pip install --no-cache-dir 'mlflow>=2.12.0,<3.0.0' 'starlette>=0.37.2,<0.38.0' 'anyio>=4.0.0,<5.0.0' 'sqlalchemy<2.1' &&
+      mlflow server --backend-store-uri sqlite:///mlflow_db/mlflow_local.db --default-artifact-root /mlartifacts --host 0.0.0.0 --port 5000 --gunicorn-opts '--timeout 120'"
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:5000/ || exit 1"]
       interval: 15s
       timeout: 10s
       retries: 5
+      start_period: 180s   # при старті сервіс щоразу ставить curl і mlflow
+    restart: unless-stopped
 
 
